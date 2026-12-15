@@ -19,3 +19,33 @@ button.peligro{background:var(--rojo)} .fila{display:flex;gap:10px;flex-wrap:wra
 .aviso{background:#fff7db;color:#6b5200;border:1px solid var(--amarillo);padding:12px;border-radius:10px;margin:12px 0;font-weight:600}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--borde)}
 .kpi{font-size:34px;font-weight:800;color:var(--azul)} .muted{color:#5b6a85;font-size:14px}
+
+/* Botón "+ Agregar lead": siempre visible para quien captura (admin, seguimiento y tienda) */
+.boton-agregar{background:var(--amarillo);color:#143a7d;border:0;border-radius:999px;padding:10px 18px;font-size:16px;font-weight:800;cursor:pointer;display:inline-block;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:nowrap}
+.boton-agregar:hover{background:#ffd75e;color:#143a7d}
+.boton-agregar.en-pagina{background:var(--azul);color:#fff}
+.boton-agregar.en-pagina:hover{background:var(--azul-oscuro)}
+.boton-agregar.deshabilitado{background:#d7e1f2;color:#5b6a85;cursor:not-allowed;box-shadow:none}
+.boton-flotante{position:fixed;right:16px;bottom:16px;z-index:50;background:var(--amarillo);color:#143a7d;border-radius:999px;padding:16px 24px;font-size:17px;font-weight:800;text-decoration:none;box-shadow:0 6px 20px rgba(20,58,125,.45)}
+.boton-flotante:hover{background:#ffd75e}
+main.contenedor{padding-bottom:110px} /* que el botón flotante no tape la última tarjeta */
+
+/* Tablero Kanban por estatus del pipeline */
+.alternancia-vista button{padding:8px 16px}
+.kanban{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 16px;-webkit-overflow-scrolling:touch}
+.kanban-columna{flex:0 0 85vw;max-width:320px;scroll-snap-align:start;background:#dfe9f8;border:1px solid var(--borde);border-radius:14px;padding:10px;display:flex;flex-direction:column}
+@media(min-width:720px){.kanban-columna{flex:0 0 300px}}
+.kanban-columna.destino{outline:3px dashed var(--azul);outline-offset:-3px;background:#cfe0f7}
+.kanban-encabezado{margin:4px 2px 10px;font-size:16px;color:var(--azul-oscuro);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kanban-conteo{background:var(--azul);color:#fff;border-radius:999px;padding:1px 10px;font-size:14px;font-weight:800}
+.kanban-tarjetas{display:flex;flex-direction:column;gap:10px}
+.kanban-vacia{margin:6px 2px}
+.tarjeta-lead{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:12px}
+.tarjeta-lead[draggable="true"]{cursor:grab}
+.tarjeta-lead.arrastrando{opacity:.5}
+.tarjeta-lead-datos{margin:8px 0;line-height:1.45;overflow-wrap:anywhere}
+.acciones-lead .boton{padding:8px 12px;font-size:14px}
+.mover-lead{margin-top:10px}
+.mover-lead label{margin:0 0 4px;font-size:13px;color:#5b6a85}
+.mover-lead select{padding:9px;font-size:15px}
+.lista-leads{display:flex;flex-direction:column;gap:12px}
