@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { normalizarTelefono,telefonoValido } from "@/lib/constants";
+import { usePerfil, puedeGestionar } from "@/lib/perfil";
 const COLUMNAS=["fecha","nombre","telefono","negocio","tipo_negocio","productos","preferencia_contacto","horario_preferencia","tienda_origen","colaborador","origen_captacion","folio","estado","proxima_accion","notas"];
 function csvEscape(v:any){ const s=String(v??""); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; }
 function parseCSV(texto:string){ const filas:string[][]=[]; let fila:string[]=[],campo="",enComillas=false;
@@ -11,7 +12,7 @@ function parseCSV(texto:string){ const filas:string[][]=[]; let fila:string[]=[]
     else if(c==="\n"){fila.push(campo);filas.push(fila);fila=[];campo="";} else if(c!=="\r")campo+=c; }
   if(campo||fila.length){fila.push(campo);filas.push(fila);} return filas; }
 export default function Datos(){
-  const supabase=createClient(); const [msg,setMsg]=useState("");
+  const supabase=createClient(); const [msg,setMsg]=useState(""); const {perfil}=usePerfil(); const gestiona=puedeGestionar(perfil?.rol);
   async function exportar(){ const {data}=await supabase.from("leads").select("*").order("created_at");
     const lineas=[COLUMNAS.join(",")];
     (data||[]).forEach((l:any)=>lineas.push([l.created_at,l.nombre,l.telefono,l.negocio,l.tipo_negocio,l.productos,l.preferencia_contacto,l.horario_preferencia,l.tienda_origen,l.colaborador,l.origen_captacion,l.folio,l.estado,l.proxima_accion,l.notas].map(csvEscape).join(",")));
@@ -36,8 +37,9 @@ export default function Datos(){
   <p>Descarga todos los leads en CSV con columnas listas para importar a Zoho CRM. Hazlo cada semana y guárdalo en Drive: el plan gratuito de Supabase no tiene respaldos automáticos.</p>
   <button onClick={exportar}>Exportar CSV</button>
   <h3>Importar</h3>
-  <p>Sube un CSV con las columnas: {COLUMNAS.join(", ")}. Los teléfonos repetidos se saltan automáticamente.</p>
-  <input type="file" accept=".csv" onChange={importar}/>
+  {gestiona?<><p>Sube un CSV con las columnas: {COLUMNAS.join(", ")}. Los teléfonos repetidos se saltan automáticamente.</p>
+  <input type="file" accept=".csv" onChange={importar}/></>
+  :<p className="muted">{perfil?.rol==="consulta"?"Modo consulta: solo lectura. Puedes exportar, pero no importar.":"La importación la hace el equipo de seguimiento o el administrador."}</p>}
   <h3>Cómo seguir</h3>
   <p className="muted">Siguiente fase: WhatsApp oficial multiagente, migración a Zoho CRM + Microsip y monedero Club La Campana. Revisa el README del proyecto.</p>
   </div>;

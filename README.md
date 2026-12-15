@@ -4,7 +4,7 @@ App interna para captar y dar seguimiento a clientes mayoristas (negocios) de la
 
 **Stack:** Next.js (App Router, TypeScript) + Supabase (Postgres + Auth + Row Level Security) + Vercel. Todo en español, móvil primero.
 
-**Roles:** `admin` ve y gestiona todo · `seguimiento` (equipo central) ve todo y gestiona el pipeline · `tienda` captura y solo ve los leads de su tienda.
+**Roles:** `admin` ve y gestiona todo y es el **único que puede eliminar** leads · `seguimiento` (equipo central) ve todo y gestiona el pipeline, pero no elimina · `consulta` **solo lectura**: ve tablero, detalle, reportes y puede exportar CSV, pero no captura, no edita, no cambia estados, no agrega notas, no elimina ni importa · `tienda` captura leads de su tienda, ve los de su tienda y **puede agregar información** (editar/completar campos y notas de seguimiento), pero **no puede eliminar lo que ya capturó**: usa el botón **Solicitar eliminación** con motivo obligatorio y el administrador aprueba (elimina) o rechaza desde el tablero/detalle. Los permisos están forzados en las políticas RLS de Supabase, no solo en la pantalla. Marca visual: azul La Campana `#1b4da1` con acento amarillo `#ffca3e` y logotipo en `public/logo-la-campana.png`.
 
 ---
 
@@ -33,9 +33,10 @@ App interna para captar y dar seguimiento a clientes mayoristas (negocios) de la
    insert into public.profiles (id, email, nombre, rol, tienda) values
      ('UUID-DE-LUIS', 'luis@ejemplo.com', 'Luis', 'admin', null),
      ('UUID-CENTRAL', 'seguimiento@ejemplo.com', 'Equipo central', 'seguimiento', null),
+     ('UUID-CONSULTA', 'consulta@ejemplo.com', 'Nombre Apellido', 'consulta', null),
      ('UUID-CENTRO', 'centro@ejemplo.com', 'Encargada Centro', 'tienda', 'Centro');
    ```
-   - `rol` solo puede ser `admin`, `seguimiento` o `tienda`.
+   - `rol` solo puede ser `admin`, `seguimiento`, `consulta` o `tienda`. Para `consulta` la columna `tienda` va en `null` (ve todo, solo lectura).
    - Si el rol es `tienda`, la columna `tienda` es obligatoria y debe coincidir exacto con el nombre en `stores`.
 3. En **Authentication → Providers → Email**, desactiva *Allow new users to sign up* para que nadie se registre solo. Los usuarios los crea únicamente el admin.
 
@@ -73,6 +74,12 @@ App interna para captar y dar seguimiento a clientes mayoristas (negocios) de la
 - **Vercel Hobby** es gratuito para este uso interno. Pasa a Pro si necesitas equipo con varios miembros o analíticas avanzadas.
 - **Siguiente fase comercial:** WhatsApp oficial multiagente (ya cotizados Whaticket/Cliengo), migración de la base a Zoho CRM conectado con Microsip y monedero Club La Campana. El CSV exportado ya trae las columnas para esa importación.
 
+## Actualizar una instalación ya desplegada (rol consulta, solicitud de eliminación + marca azul)
+1. En Supabase → **SQL Editor → New snippet**, pega completo `supabase/migracion-rol-consulta-y-marca.sql` y da **Run**. Es idempotente y no borra leads.
+2. Sube los archivos cambiados a GitHub (reemplazando los de mismo nombre, incluyendo `public/logo-la-campana.png` y `app/icon.png` nuevos). Vercel redespliega solo al detectar el cambio en `main`.
+3. Crea los usuarios nuevos en **Authentication → Users → Add user** (Auto Confirm User) y su fila en `profiles` con rol `consulta` o `tienda`, como en los ejemplos de arriba.
+4. Prueba: entra como consulta (debe ver "Modo consulta: solo lectura", sin Capturar ni botones de edición) y como tienda (captura un lead, agrégale una nota, confirma que no hay botón de eliminar y que "Solicitar eliminación" pide motivo; luego entra como admin y aprueba o rechaza la solicitud desde el aviso del Tablero).
+
 ## Desarrollo local (opcional)
 ```bash
 cp .env.example .env.local   # pega tus valores de Supabase
@@ -81,7 +88,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ## Prompt listo para continuar con Codex / ChatGPT
-> Estoy desarrollando "Captación Mayorista La Campana", una app interna en Next.js (App Router, TypeScript) + Supabase (Postgres, Auth, RLS) desplegada en Vercel, en español es-MX y móvil primero. Captura leads mayoristas de 16 tiendas con roles admin/seguimiento/tienda, pipeline de 6 estados (Nuevo, Contactado, Cotización enviada, Cliente mayorista, No contesta, No interesado), teléfono único de 10 dígitos con dedupe, reportes por tienda/colaborador y exportación CSV para Zoho CRM. El esquema está en `supabase/schema.sql`. Ayúdame a [describe el cambio] sin romper las políticas RLS ni exponer claves: solo se usan NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY. Explícame cada paso en español y entrégame el código completo de los archivos modificados.
+> Estoy desarrollando "Captación Mayorista La Campana", una app interna en Next.js (App Router, TypeScript) + Supabase (Postgres, Auth, RLS) desplegada en Vercel, en español es-MX y móvil primero. Captura leads mayoristas de 16 tiendas con roles admin (único que elimina, aprueba solicitudes de eliminación)/seguimiento/consulta (solo lectura)/tienda (captura y agrega información, solicita eliminación con motivo), pipeline de 6 estados (Nuevo, Contactado, Cotización enviada, Cliente mayorista, No contesta, No interesado), teléfono único de 10 dígitos con dedupe, reportes por tienda/colaborador y exportación CSV para Zoho CRM. El esquema está en `supabase/schema.sql`. Ayúdame a [describe el cambio] sin romper las políticas RLS ni exponer claves: solo se usan NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY. Explícame cada paso en español y entrégame el código completo de los archivos modificados.
 
 ## Seguridad y privacidad
 - Nunca subas `.env` ni la `service_role key` a GitHub.

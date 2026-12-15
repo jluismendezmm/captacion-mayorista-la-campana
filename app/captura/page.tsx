@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { usePerfil, puedeCapturar } from "@/lib/perfil";
 import { TIENDAS,TIPOS_NEGOCIO,PREFERENCIAS,HORARIOS,ORIGENES,normalizarTelefono,telefonoValido } from "@/lib/constants";
 export default function Captura(){
-  const supabase=createClient();
+  const supabase=createClient(); const {perfil,cargando}=usePerfil();
   const [form,setForm]=useState({nombre:"",telefono:"",negocio:"",tipo_negocio:"Taquería",productos:"",preferencia_contacto:"WhatsApp",horario_preferencia:"Mañana",tienda_origen:"",colaborador:"",origen_captacion:"En tienda-digital",folio:"",consentimiento:false});
   const [error,setError]=useState(""); const [ok,setOk]=useState(""); const [dup,setDup]=useState<any>(null); const [tiendaFija,setTiendaFija]=useState("");
   useEffect(()=>{ (async()=>{ const {data:{user}}=await supabase.auth.getUser(); if(!user)return;
@@ -21,10 +22,11 @@ export default function Captura(){
     const {data:{user}}=await supabase.auth.getUser();
     const {data,error}=await supabase.from("leads").insert({...form,telefono,folio:form.folio||null,created_by:user?.id}).select().single();
     if(error){ setError(error.message.includes("duplicate")?"Ese teléfono ya está registrado.":error.message); return; }
-    await supabase.from("lead_events").insert({lead_id:data.id,tipo:"creado",descripcion:`Lead captado en ${form.tienda_origen} por ${form.colaborador}`,autor:form.colaborador});
+    // El evento "creado" lo registra automáticamente un trigger en la base de datos.
     setOk(`¡Registrado! ${form.negocio} quedó en estado Nuevo.`);
     setForm(f=>({...f,nombre:"",telefono:"",negocio:"",productos:"",folio:"",consentimiento:false}));
   }
+  if(!cargando&&!puedeCapturar(perfil?.rol))return <div className="tarjeta"><h2>Modo consulta: solo lectura</h2><p>Tu usuario puede ver la información, pero no capturar ni modificar leads. Ve al <Link href="/tablero">Tablero</Link> o a <Link href="/reportes">Reportes</Link>.</p></div>;
   return <div className="tarjeta"><h2>Capturar cliente mayorista</h2>
   <p className="muted">Menos de 1 minuto. Los campos con * son obligatorios.</p>
   {error&&<div className="error">{error}</div>}{ok&&<div className="ok">{ok}</div>}

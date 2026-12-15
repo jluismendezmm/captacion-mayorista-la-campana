@@ -20,7 +20,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text not null,
   nombre text,
-  rol text not null check (rol in ('admin','tienda','seguimiento')),
+  rol text not null constraint profiles_rol_check check (rol in ('admin','tienda','seguimiento','consulta')),
   tienda text references public.stores(nombre),
   created_at timestamptz not null default now(),
   constraint tienda_requerida check (rol <> 'tienda' or tienda is not null)
@@ -46,7 +46,11 @@ create table if not exists public.leads (
   proxima_accion text,
   proxima_fecha date,
   notas text,
-  created_by uuid references auth.users(id)
+  created_by uuid references auth.users(id),
+  eliminacion_solicitada boolean not null default false,
+  eliminacion_motivo text,
+  eliminacion_solicitada_por text,
+  eliminacion_solicitada_at timestamptz
 );
 
 create table if not exists public.lead_events (
@@ -71,6 +75,21 @@ begin new.updated_at = now(); return new; end; $$;
 drop trigger if exists trg_leads_updated on public.leads;
 create trigger trg_leads_updated before update on public.leads
   for each row execute function public.set_updated_at();
+
+-- Evento "creado" automático al insertar un lead (también para rol tienda,
+-- que ya no puede insertar eventos directamente).
+create or replace function public.registrar_evento_creacion()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.lead_events (lead_id, tipo, descripcion, autor, created_by)
+  values (new.id, 'creado',
+          'Lead captado en ' || new.tienda_origen || ' por ' || new.colaborador,
+          new.colaborador, new.created_by);
+  return new;
+end; $$;
+drop trigger if exists trg_leads_creado on public.leads;
+create trigger trg_leads_creado after insert on public.leads
+  for each row execute function public.registrar_evento_creacion();
 
 -- Funciones de rol (security definer para evitar recursión en RLS)
 create or replace function public.mi_rol()
@@ -99,10 +118,16 @@ drop policy if exists profiles_admin on public.profiles;
 create policy profiles_admin on public.profiles for all to authenticated
   using (public.mi_rol() = 'admin') with check (public.mi_rol() = 'admin');
 
--- leads: admin y seguimiento ven todo; tienda solo su tienda
+-- leads por rol:
+--   admin / seguimiento: ven y gestionan todo.
+--   consulta: SOLO LECTURA de todo (no captura, no modifica, no elimina).
+--   tienda: captura y ve solo su tienda, puede agregar información
+--           (editar campos y notas), pero NO elimina: solicita la
+--           eliminación al admin con motivo (eliminacion_solicitada).
+--   Eliminar leads: SOLO admin (aprueba la solicitud).
 drop policy if exists leads_select on public.leads;
 create policy leads_select on public.leads for select to authenticated
-  using (public.mi_rol() in ('admin','seguimiento')
+  using (public.mi_rol() in ('admin','seguimiento','consulta')
          or (public.mi_rol() = 'tienda' and tienda_origen = public.mi_tienda()));
 drop policy if exists leads_insert on public.leads;
 create policy leads_insert on public.leads for insert to authenticated
@@ -114,15 +139,18 @@ create policy leads_update on public.leads for update to authenticated
          or (public.mi_rol() = 'tienda' and tienda_origen = public.mi_tienda()))
   with check (public.mi_rol() in ('admin','seguimiento')
          or (public.mi_rol() = 'tienda' and tienda_origen = public.mi_tienda()));
+-- Eliminar: solo admin (con o sin solicitud previa de la tienda).
 drop policy if exists leads_delete on public.leads;
 create policy leads_delete on public.leads for delete to authenticated
-  using (public.mi_rol() in ('admin','seguimiento'));
+  using (public.mi_rol() = 'admin');
 
--- lead_events: visible/editable si el lead es visible
+-- lead_events: lectura según visibilidad del lead; inserción de notas y
+-- solicitud de eliminación: admin, seguimiento y tienda (su tienda).
+-- El evento "creado" lo inserta el trigger. Consulta no inserta nada.
 drop policy if exists events_select on public.lead_events;
 create policy events_select on public.lead_events for select to authenticated
   using (exists (select 1 from public.leads l where l.id = lead_id
-    and (public.mi_rol() in ('admin','seguimiento')
+    and (public.mi_rol() in ('admin','seguimiento','consulta')
          or (public.mi_rol() = 'tienda' and l.tienda_origen = public.mi_tienda()))));
 drop policy if exists events_insert on public.lead_events;
 create policy events_insert on public.lead_events for insert to authenticated
