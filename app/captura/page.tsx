@@ -2,15 +2,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { usePerfil, puedeCapturar } from "@/lib/perfil";
+import { usePerfil, puedeCapturar, normalizarRol } from "@/lib/perfil";
 import { TIENDAS,TIPOS_NEGOCIO,PREFERENCIAS,HORARIOS,ORIGENES,normalizarTelefono,telefonoValido } from "@/lib/constants";
 export default function Captura(){
-  const supabase=createClient(); const {perfil,cargando}=usePerfil();
+  const supabase=createClient(); const {perfil,cargando,email}=usePerfil();
   const [form,setForm]=useState({nombre:"",telefono:"",negocio:"",tipo_negocio:"Taquería",productos:"",preferencia_contacto:"WhatsApp",horario_preferencia:"Mañana",tienda_origen:"",colaborador:"",origen_captacion:"En tienda-digital",folio:"",consentimiento:false});
-  const [error,setError]=useState(""); const [ok,setOk]=useState(""); const [dup,setDup]=useState<any>(null); const [tiendaFija,setTiendaFija]=useState("");
+  const [error,setError]=useState(""); const [ok,setOk]=useState(""); const [dup,setDup]=useState<any>(null); const [tiendaPerfil,setTiendaPerfil]=useState("");
   useEffect(()=>{ (async()=>{ const {data:{user}}=await supabase.auth.getUser(); if(!user)return;
     const {data}=await supabase.from("profiles").select("*").eq("id",user.id).single();
-    if(data?.rol==="tienda"&&data.tienda){ setTiendaFija(data.tienda); setForm(f=>({...f,tienda_origen:data.tienda,colaborador:data.nombre||f.colaborador})); }
+    // Usuario normal (tienda): su sucursal viene preseleccionada, pero puede elegir la que corresponda.
+    if(normalizarRol(data?.rol)==="tienda"&&data.tienda){ setTiendaPerfil(data.tienda); setForm(f=>({...f,tienda_origen:f.tienda_origen||data.tienda,colaborador:data.nombre||f.colaborador})); }
   })(); },[]);
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   async function guardar(e:React.FormEvent){ e.preventDefault(); setError(""); setOk(""); setDup(null);
@@ -26,7 +27,7 @@ export default function Captura(){
     setOk(`¡Registrado! ${form.negocio} quedó en estado Nuevo.`);
     setForm(f=>({...f,nombre:"",telefono:"",negocio:"",productos:"",folio:"",consentimiento:false}));
   }
-  if(!cargando&&!puedeCapturar(perfil?.rol))return <div className="tarjeta"><h2>Modo consulta: solo lectura</h2><p>Tu usuario puede ver la información, pero no capturar ni modificar leads. Ve al <Link href="/tablero">Tablero</Link> o a <Link href="/reportes">Reportes</Link>.</p></div>;
+  if(!cargando&&!puedeCapturar(perfil?.rol))return <div className="tarjeta"><h2>Tu usuario no puede capturar leads</h2><p>Tu usuario puede ver la información, pero no capturar ni modificar leads. Ve al <Link href="/tablero">Tablero</Link> o a <Link href="/reportes">Reportes</Link>.</p><p className="muted">Diagnóstico para el administrador: correo <b>{perfil?.email||email||"sin correo"}</b>, rol detectado <b>{perfil?normalizarRol(perfil.rol)||"sin rol":"sin perfil asignado"}</b>{perfil?.tienda?<> , tienda <b>{perfil.tienda}</b></>:null}. El usuario normal de tienda debe tener rol <b>tienda</b> y su sucursal asignada en la tabla <b>profiles</b> de Supabase; el rol <b>consulta</b> es solo lectura. Pide al administrador que lo corrija y vuelve a entrar.</p></div>;
   return <div className="tarjeta"><h2>Capturar cliente mayorista</h2>
   <p className="muted">Menos de 1 minuto. Los campos con * son obligatorios.</p>
   {error&&<div className="error">{error}</div>}{ok&&<div className="ok">{ok}</div>}
@@ -41,7 +42,7 @@ export default function Captura(){
   <div className="grid grid2">
     <div><label>Preferencia de contacto</label><select value={form.preferencia_contacto} onChange={e=>set("preferencia_contacto",e.target.value)}>{PREFERENCIAS.map(t=><option key={t}>{t}</option>)}</select></div>
     <div><label>Horario de preferencia</label><select value={form.horario_preferencia} onChange={e=>set("horario_preferencia",e.target.value)}>{HORARIOS.map(t=><option key={t}>{t}</option>)}</select></div>
-    <div><label>Tienda de origen *</label><select required disabled={!!tiendaFija} value={form.tienda_origen} onChange={e=>set("tienda_origen",e.target.value)}><option value="">Selecciona tienda</option>{TIENDAS.map(t=><option key={t}>{t}</option>)}</select></div>
+    <div><label>Sucursal que corresponde *</label><select required value={form.tienda_origen} onChange={e=>set("tienda_origen",e.target.value)}><option value="">Selecciona sucursal</option>{TIENDAS.map(t=><option key={t}>{t}</option>)}</select>{tiendaPerfil&&<p className="muted">Tu sucursal asignada es {tiendaPerfil}; puedes elegir otra si el cliente corresponde a otra tienda.</p>}</div>
     <div><label>Colaborador que lo registró *</label><input required value={form.colaborador} onChange={e=>set("colaborador",e.target.value)}/></div>
     <div><label>Origen de captación</label><select value={form.origen_captacion} onChange={e=>set("origen_captacion",e.target.value)}>{ORIGENES.map(t=><option key={t}>{t}</option>)}</select></div>
     <div><label>Folio de papeleta (opcional)</label><input value={form.folio} onChange={e=>set("folio",e.target.value)}/></div>
