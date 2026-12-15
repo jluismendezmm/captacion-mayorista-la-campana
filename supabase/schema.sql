@@ -115,14 +115,12 @@ returns text language sql stable security definer set search_path = public as $$
   select tienda from public.profiles where id = auth.uid();
 $$;
 
--- Protección: tienda no cambia estatus ni el creador del lead.
+-- Protección: tienda SÍ cambia el estatus de sus leads visibles, pero no
+-- puede cambiar el creador del lead (created_by queda como quien capturó).
 create or replace function public.proteger_campos_tienda()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if public.mi_rol() = 'tienda' then
-    if new.estado is distinct from old.estado then
-      raise exception 'El estatus lo actualiza el equipo de seguimiento.';
-    end if;
     new.created_by = old.created_by;
   end if;
   return new;
@@ -154,8 +152,9 @@ create policy profiles_admin on public.profiles for all to authenticated
 --   tienda (usuario normal): al capturar elige la sucursal que corresponde
 --           (preseleccionada la de su perfil); ve y puede agregar información
 --           a los leads de su sucursal asignada y a los que él capturó aunque
---           sean de otra sucursal (created_by = su usuario), pero NO elimina
---           ni cambia estatus: solicita la eliminación al admin con motivo.
+--           sean de otra sucursal (created_by = su usuario); SÍ cambia el
+--           estatus de esos leads, pero NO elimina: solicita la eliminación
+--           al admin con motivo.
 --   Eliminar leads: SOLO admin (aprueba la solicitud).
 drop policy if exists leads_select on public.leads;
 create policy leads_select on public.leads for select to authenticated

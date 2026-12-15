@@ -4,11 +4,12 @@ import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ESTADOS,TIENDAS,TIPOS_NEGOCIO,PREFERENCIAS,HORARIOS } from "@/lib/constants";
 import type { Lead, LeadEvent } from "@/lib/types";
-import { usePerfil, puedeGestionar, puedeEditar } from "@/lib/perfil";
+import { usePerfil, puedeGestionar, puedeEditar, puedeCambiarEstado } from "@/lib/perfil";
 export default function Detalle(){
   const {id}=useParams<{id:string}>(); const router=useRouter(); const supabase=createClient();
   const {perfil}=usePerfil();
-  const gestiona=puedeGestionar(perfil?.rol);          // admin/seguimiento: pipeline y notas
+  const gestiona=puedeGestionar(perfil?.rol);          // admin/seguimiento: tienda origen
+  const cambiaEstado=puedeCambiarEstado(perfil?.rol);  // + tienda: estatus del pipeline
   const edita=puedeEditar(perfil?.rol);               // + tienda: agregar información
   const esAdmin=perfil?.rol==="admin";                // solo admin elimina
   const esTienda=perfil?.rol==="tienda";
@@ -63,8 +64,8 @@ export default function Detalle(){
     <a className="boton" target="_blank" href={`https://wa.me/52${lead.telefono}?text=${encodeURIComponent(`Hola ${lead.nombre}, le escribo de Cremería La Campana (${lead.tienda_origen}) por su interés mayorista en: ${lead.productos||"nuestros productos"}. ¿Le comparto la cotización?`)}`}>WhatsApp</a>
     <a className="boton secundario" href={`sms:+52${lead.telefono}`}>Mensaje de texto</a>
   </div>
-  <label>Estado del pipeline</label><select disabled={!gestiona} value={lead.estado} onChange={e=>cambiarEstado(e.target.value)}>{ESTADOS.map(s=><option key={s}>{s}</option>)}</select>
-  {!gestiona&&edita&&<p className="muted">El estado lo actualiza el equipo de seguimiento; tú puedes agregar información y notas.</p>}
+  <label>Estado del pipeline</label><select disabled={!cambiaEstado} value={lead.estado} onChange={e=>cambiarEstado(e.target.value)}>{ESTADOS.map(s=><option key={s}>{s}</option>)}</select>
+  {esTienda&&<p className="muted">Puedes cambiar el estatus, agregar información y notas. Para eliminar, solicita permiso al administrador.</p>}
   <div className="grid grid2">
     <div><label>Nombre</label><input disabled={!edita} value={lead.nombre} onChange={e=>set("nombre",e.target.value)}/></div>
     <div><label>Teléfono</label><input disabled={!edita} value={lead.telefono} onChange={e=>set("telefono",e.target.value)}/></div>

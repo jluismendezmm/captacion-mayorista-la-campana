@@ -4,12 +4,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { TIENDAS,TIPOS_NEGOCIO,ESTADOS } from "@/lib/constants";
 import type { Lead } from "@/lib/types";
-import { usePerfil, puedeCapturar, puedeGestionar } from "@/lib/perfil";
+import { usePerfil, puedeCapturar, puedeCambiarEstado } from "@/lib/perfil";
 
 export default function Tablero(){
   const {perfil,cargando}=usePerfil();
   const captura=puedeCapturar(perfil?.rol)||cargando; // tienda incluido; visible desde que carga
-  const gestiona=puedeGestionar(perfil?.rol);      // admin/seguimiento: mueven el pipeline
+  const mueve=puedeCambiarEstado(perfil?.rol);     // admin/seguimiento/tienda mueven el pipeline; consulta no
   const [leads,setLeads]=useState<Lead[]>([]); const [estado,setEstado]=useState(""); const [tienda,setTienda]=useState("");
   const [tipo,setTipo]=useState(""); const [busqueda,setBusqueda]=useState(""); const [error,setError]=useState("");
   const [msg,setMsg]=useState(""); const [soloSolicitudes,setSoloSolicitudes]=useState(false);
@@ -31,7 +31,7 @@ export default function Tablero(){
   const columnas=estado?[estado]:[...ESTADOS];
 
   async function moverEstado(lead:Lead,nuevoEstado:string){
-    if(!gestiona||lead.estado===nuevoEstado)return;
+    if(!mueve||lead.estado===nuevoEstado)return;
     const anterior=lead.estado;
     setError(""); setMsg("");
     setLeads(prev=>prev.map(l=>l.id===lead.id?{...l,estado:nuevoEstado as Lead["estado"]}:l));
@@ -48,8 +48,8 @@ export default function Tablero(){
 
   function tarjeta(l:Lead,enKanban:boolean){
     return <article className={`tarjeta-lead${arrastrando===l.id?" arrastrando":""}`} key={l.id}
-      draggable={enKanban&&gestiona}
-      onDragStart={enKanban&&gestiona?e=>{setArrastrando(l.id);e.dataTransfer.setData("text/plain",l.id);e.dataTransfer.effectAllowed="move";}:undefined}
+      draggable={enKanban&&mueve}
+      onDragStart={enKanban&&mueve?e=>{setArrastrando(l.id);e.dataTransfer.setData("text/plain",l.id);e.dataTransfer.effectAllowed="move";}:undefined}
       onDragEnd={enKanban?()=>{setArrastrando(null);setColumnaDestino(null);}:undefined}>
       <div className="fila" style={{justifyContent:"space-between"}}>
         <b><Link href={`/lead/${l.id}`}>{l.negocio}</Link></b>
@@ -68,7 +68,7 @@ export default function Tablero(){
         <a className="boton secundario" target="_blank" href={`https://wa.me/52${l.telefono}?text=${encodeURIComponent(`Hola ${l.nombre}, le escribo de Cremería La Campana (${l.tienda_origen}) por su interés mayorista en: ${l.productos||"nuestros productos"}. ¿Le comparto la cotización?`)}`}>WhatsApp</a>
         <a className="boton secundario" href={`sms:+52${l.telefono}`}>Mensaje</a>
       </div>
-      {gestiona&&<div className="mover-lead">
+      {mueve&&<div className="mover-lead">
         <label htmlFor={`mover-${l.id}`}>Mover a</label>
         <select id={`mover-${l.id}`} value={l.estado} onChange={e=>moverEstado(l,e.target.value)}>
           {ESTADOS.map(s=><option key={s} value={s}>{s}</option>)}
@@ -93,7 +93,7 @@ export default function Tablero(){
       <div><label>Tipo de negocio</label><select value={tipo} onChange={e=>setTipo(e.target.value)}><option value="">Todos</option>{TIPOS_NEGOCIO.map(s=><option key={s}>{s}</option>)}</select></div>
     </div>
     <div className="fila" style={{justifyContent:"space-between"}}>
-      <p className="muted">{filtrados.length} lead(s){gestiona?" · Arrastra una tarjeta a otra columna o usa “Mover a” para cambiar su estatus.":""}</p>
+      <p className="muted">{filtrados.length} lead(s){mueve?" · Arrastra una tarjeta a otra columna o usa “Mover a” para cambiar su estatus.":""}</p>
       <div className="fila alternancia-vista" role="group" aria-label="Vista del tablero">
         <button className={vista==="kanban"?"":"secundario"} onClick={()=>setVista("kanban")}>Kanban</button>
         <button className={vista==="lista"?"":"secundario"} onClick={()=>setVista("lista")}>Lista</button>
@@ -105,9 +105,9 @@ export default function Tablero(){
           {columnas.map(col=>{
             const deLaColumna=filtrados.filter(l=>l.estado===col);
             return <section className={`kanban-columna${columnaDestino===col?" destino":""}`} key={col}
-              onDragOver={gestiona?e=>{e.preventDefault();e.dataTransfer.dropEffect="move";setColumnaDestino(col);}:undefined}
-              onDragLeave={gestiona?()=>setColumnaDestino(prev=>prev===col?null:prev):undefined}
-              onDrop={gestiona?e=>{e.preventDefault();const id=e.dataTransfer.getData("text/plain")||arrastrando;
+              onDragOver={mueve?e=>{e.preventDefault();e.dataTransfer.dropEffect="move";setColumnaDestino(col);}:undefined}
+              onDragLeave={mueve?()=>setColumnaDestino(prev=>prev===col?null:prev):undefined}
+              onDrop={mueve?e=>{e.preventDefault();const id=e.dataTransfer.getData("text/plain")||arrastrando;
                 const lead=leads.find(l=>l.id===id); setArrastrando(null); setColumnaDestino(null);
                 if(lead)moverEstado(lead,col);}:undefined}>
               <h3 className="kanban-encabezado">{col} <span className="kanban-conteo">{deLaColumna.length}</span></h3>

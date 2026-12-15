@@ -4,12 +4,14 @@ import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 
 // Permisos por rol:
-// - admin / seguimiento: gestión completa (capturar, editar, estado, notas, eliminar, importar).
+// - admin: gestión completa y único que elimina/aprueba solicitudes.
+// - seguimiento: gestión completa del pipeline, pero no elimina.
 // - tienda (usuario normal): al capturar elige la sucursal que corresponde
 //   (preseleccionada la de su perfil); ve los leads de su sucursal asignada y
 //   los que él capturó aunque sean de otra sucursal, y puede agregarles
-//   información, pero NO elimina ni cambia estatus: solicita la eliminación
-//   al admin con motivo.
+//   información y SÍ cambia el estatus de sus leads visibles (arrastrando
+//   en el Kanban, con "Mover a" o en el detalle), pero NO elimina: solicita
+//   la eliminación al admin con motivo.
 // - consulta: solo lectura de toda la información; no captura ni modifica nada.
 // La seguridad real está en las políticas RLS de Supabase; esto solo adapta la interfaz.
 // El usuario normal de una sucursal es el rol "tienda" (con su tienda asignada):
@@ -33,6 +35,12 @@ export function puedeEditar(rol?: string | null) {
   return r === "admin" || r === "seguimiento" || r === "tienda";
 }
 export function puedeCapturar(rol?: string | null) {
+  const r = normalizarRol(rol);
+  return r === "admin" || r === "seguimiento" || r === "tienda";
+}
+// Cambiar estatus del pipeline: admin, seguimiento y tienda (usuario normal,
+// solo leads visibles para él según RLS). Consulta nunca.
+export function puedeCambiarEstado(rol?: string | null) {
   const r = normalizarRol(rol);
   return r === "admin" || r === "seguimiento" || r === "tienda";
 }
