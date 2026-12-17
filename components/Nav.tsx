@@ -12,7 +12,7 @@ export default function Nav(){
   // perfil se muestra activo; solo "consulta" (solo lectura) lo ve deshabilitado.
   const captura=puedeCapturar(perfil?.rol)||(cargando&&pathname!=="/login");
   const esConsulta=perfil?.rol==="consulta";
-  const mostrarFlotante=captura&&pathname!=="/captura"&&pathname!=="/login";
+  const mostrarFlotante=captura&&pathname!=="/captura"&&pathname!=="/login"&&!pathname.startsWith("/proyectos");
   async function salir(){ await createClient().auth.signOut(); router.push("/login"); router.refresh(); }
   return <>
     <nav>
@@ -21,7 +21,7 @@ export default function Nav(){
         : esConsulta
           ? <button className="boton-agregar deshabilitado" disabled title="Modo consulta: solo lectura, no puedes capturar leads">+ Agregar lead</button>
           : null}
-      <Link href="/tablero">Tablero</Link><Link href="/reportes">Reportes</Link><Link href="/datos">Datos</Link>
+      <Link href="/tablero">Tablero</Link><Link href="/proyectos">Proyectos</Link><Link href="/reportes">Reportes</Link><Link href="/datos">Datos</Link>
       {esConsulta&&<span className="etiqueta">Modo consulta: solo lectura</span>}
       <button className="secundario" onClick={salir}>Salir</button>
     </nav>

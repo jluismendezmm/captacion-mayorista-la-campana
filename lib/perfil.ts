@@ -44,6 +44,16 @@ export function puedeCambiarEstado(rol?: string | null) {
   const r = normalizarRol(rol);
   return r === "admin" || r === "seguimiento" || r === "tienda";
 }
+// Proyectos: admin/seguimiento/tienda crean y gestionan tareas y subtareas,
+// comentan y adjuntan documentos; consulta solo lectura (puede descargar).
+// Eliminar tarea: admin o quien la creó. Estados personalizados: solo admin.
+export function puedeGestionarProyectos(rol?: string | null) {
+  const r = normalizarRol(rol);
+  return r === "admin" || r === "seguimiento" || r === "tienda";
+}
+export function esAdmin(rol?: string | null) {
+  return normalizarRol(rol) === "admin";
+}
 
 export function usePerfil() {
   const [perfil, setPerfil] = useState<Profile | null>(null);

@@ -49,3 +49,24 @@ main.contenedor{padding-bottom:110px} /* que el botón flotante no tape la últi
 .mover-lead label{margin:0 0 4px;font-size:13px;color:#5b6a85}
 .mover-lead select{padding:9px;font-size:15px}
 .lista-leads{display:flex;flex-direction:column;gap:12px}
+
+/* Proyectos: fichas de tarea, progreso, estados y pestañas */
+.tarjeta-tarea{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:12px}
+.tarjeta-tarea[draggable="true"]{cursor:grab}
+.tarjeta-tarea.arrastrando{opacity:.5}
+.punto-estado{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+.etiqueta-estado{display:inline-block;color:#fff;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:800;white-space:nowrap}
+.barra-progreso{height:10px;background:#dbe6f7;border-radius:999px;overflow:hidden;margin:8px 0}
+.barra-progreso.grande{height:16px}
+.barra-progreso>div{height:100%;border-radius:999px;transition:width .25s ease}
+.barra-estados{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.segmento-estado{flex:1 1 120px;background:#fff;border:2px solid var(--borde);border-radius:10px;padding:10px 8px;font-size:14px}
+.segmento-estado.activo{color:#fff}
+.segmento-estado:disabled{opacity:.85;cursor:default}
+.pestanas{margin:14px 0 0}
+.pestanas button{padding:10px 14px}
+.subtarea{padding:12px 8px;border-bottom:1px solid var(--borde);align-items:flex-start}
+.comentario{padding:10px 0;border-bottom:1px solid var(--borde)}
+.documento{padding:12px 0;border-bottom:1px solid var(--borde)}
+.documento .fila input{flex:1;min-width:200px}
+input[type="range"]{padding:0}
