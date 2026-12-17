@@ -70,3 +70,19 @@ main.contenedor{padding-bottom:110px} /* que el botón flotante no tape la últi
 .documento{padding:12px 0;border-bottom:1px solid var(--borde)}
 .documento .fila input{flex:1;min-width:200px}
 input[type="range"]{padding:0}
+
+/* Vista Lista de Proyectos: tabla horizontal, una tarea por fila */
+.tabla-proyectos-contenedor{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px}
+.tabla-proyectos{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px;font-size:14px}
+.tabla-proyectos th{position:sticky;top:0;z-index:3;background:var(--azul);color:#fff;text-align:left;padding:10px 12px;white-space:nowrap;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+.tabla-proyectos th button{background:none;border:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;padding:0;text-transform:inherit;letter-spacing:inherit}
+.tabla-proyectos td{padding:10px 12px;border-top:1px solid var(--borde);vertical-align:middle;white-space:nowrap;background:var(--tarjeta)}
+.tabla-proyectos tbody tr{cursor:pointer}
+.tabla-proyectos tbody tr:hover td{background:#eef4fd}
+.tabla-proyectos td:first-child,.tabla-proyectos th:first-child{position:sticky;left:0;z-index:2;min-width:230px;max-width:300px;white-space:normal;box-shadow:2px 0 0 var(--borde)}
+.tabla-proyectos th:first-child{z-index:4}
+.tabla-proyectos .fila-vencida td{background:#fff4f4}
+.tabla-proyectos .vencida{color:#b42318;font-weight:800}
+.tabla-progreso{display:flex;align-items:center;gap:8px;min-width:140px}
+.tabla-progreso .barra-progreso{flex:1}
+.tabla-proyectos select{min-width:140px}

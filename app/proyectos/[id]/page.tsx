@@ -196,6 +196,46 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
 
   if (!tarea) return <div>{error ? <div className="error">{error}</div> : <p>Cargando tarea…</p>}</div>;
 
+  function seccionDocumentos() {
+    return <div className="tarjeta">
+      <h3 style={{ marginTop: 0 }}>Documentos adjuntos ({adjuntos.length})</h3>
+
+      {adjuntos.length === 0 && <p className="muted">Todavía no hay documentos adjuntos.</p>}
+      {adjuntos.map(adjunto => {
+        const puedeBorrar = admin || adjunto.subido_por === perfil?.id;
+        return <div className="documento" key={adjunto.id}>
+          <div className="fila" style={{ justifyContent: "space-between" }}>
+            <b>{adjunto.nombre}</b>
+            <span className="muted">{formatoTamano(adjunto.tamano)}</span>
+          </div>
+          <p className="muted" style={{ margin: "4px 0" }}>
+            Subido por {nombrePersona(adjunto.subido_por ? personas.get(adjunto.subido_por) : null)} · {formatoFechaHora(adjunto.created_at)}
+          </p>
+          <label>Comentario del documento</label>
+          <div className="fila">
+            <input defaultValue={adjunto.comentario || ""} disabled={!puedeBorrar}
+              id={`comentario-doc-${adjunto.id}`} placeholder="Ej. cotización aprobada, foto de tienda…" />
+            {puedeBorrar && <button type="button" className="secundario"
+              onClick={() => guardarComentarioDoc(adjunto, (document.getElementById(`comentario-doc-${adjunto.id}`) as HTMLInputElement)?.value || "")}>
+              Guardar comentario</button>}
+          </div>
+          <div className="fila" style={{ marginTop: 10 }}>
+            <button type="button" className="secundario" onClick={() => descargar(adjunto)}>Descargar</button>
+            {puedeBorrar && <button type="button" className="peligro" onClick={() => eliminarAdjunto(adjunto)}>Eliminar</button>}
+          </div>
+        </div>;
+      })}
+      {gestiona && <form onSubmit={subirDocumento} style={{ marginTop: 16 }}>
+        <h3>Adjuntar documento</h3>
+        <label>Archivo (máx. 50 MB)</label>
+        <input type="file" onChange={e => setArchivo(e.target.files?.[0] || null)} required />
+        <label>Comentario sobre el documento</label>
+        <input value={comentarioDoc} onChange={e => setComentarioDoc(e.target.value)} placeholder="¿Qué es este documento?" />
+        <button type="submit" style={{ marginTop: 12 }} disabled={subiendo}>{subiendo ? "Subiendo…" : "Adjuntar"}</button>
+      </form>}
+        </div>;
+  }
+
   const pestanas: { id: Pestana; nombre: string }[] = [
     { id: "detalles", nombre: "Detalles" },
     { id: "subtareas", nombre: `Subtareas (${subtareas.length})` },
@@ -241,7 +281,7 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
         className={pestana === p.id ? "" : "secundario"} onClick={() => setPestana(p.id)}>{p.nombre}</button>)}
     </div>
 
-    {pestana === "detalles" && <form className="tarjeta" onSubmit={guardarDetalles}>
+    {pestana === "detalles" && <><form className="tarjeta" onSubmit={guardarDetalles}>
       <label>Título</label>
       <input value={form.titulo} disabled={!gestiona} onChange={e => setForm({ ...form, titulo: e.target.value })} required />
       <label>Descripción</label>
@@ -276,7 +316,9 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
         {puedeEliminar && <button type="button" className="peligro" onClick={eliminarTarea}>Eliminar {tarea.parent_id ? "subtarea" : "tarea"}</button>}
       </div>}
       {gestiona && !puedeEliminar && <p className="muted">Solo el administrador o quien creó esta tarea puede eliminarla.</p>}
-    </form>}
+    </form>
+    {seccionDocumentos()}
+    </>}
 
     {pestana === "subtareas" && <div className="tarjeta">
       {subtareas.length === 0 && <p className="muted">Todavía no hay subtareas.</p>}
@@ -331,41 +373,7 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
       </form>}
     </div>}
 
-    {pestana === "documentos" && <div className="tarjeta">
-      {adjuntos.length === 0 && <p className="muted">Todavía no hay documentos adjuntos.</p>}
-      {adjuntos.map(adjunto => {
-        const puedeBorrar = admin || adjunto.subido_por === perfil?.id;
-        return <div className="documento" key={adjunto.id}>
-          <div className="fila" style={{ justifyContent: "space-between" }}>
-            <b>{adjunto.nombre}</b>
-            <span className="muted">{formatoTamano(adjunto.tamano)}</span>
-          </div>
-          <p className="muted" style={{ margin: "4px 0" }}>
-            Subido por {nombrePersona(adjunto.subido_por ? personas.get(adjunto.subido_por) : null)} · {formatoFechaHora(adjunto.created_at)}
-          </p>
-          <label>Comentario del documento</label>
-          <div className="fila">
-            <input defaultValue={adjunto.comentario || ""} disabled={!puedeBorrar}
-              id={`comentario-doc-${adjunto.id}`} placeholder="Ej. cotización aprobada, foto de tienda…" />
-            {puedeBorrar && <button type="button" className="secundario"
-              onClick={() => guardarComentarioDoc(adjunto, (document.getElementById(`comentario-doc-${adjunto.id}`) as HTMLInputElement)?.value || "")}>
-              Guardar comentario</button>}
-          </div>
-          <div className="fila" style={{ marginTop: 10 }}>
-            <button type="button" className="secundario" onClick={() => descargar(adjunto)}>Descargar</button>
-            {puedeBorrar && <button type="button" className="peligro" onClick={() => eliminarAdjunto(adjunto)}>Eliminar</button>}
-          </div>
-        </div>;
-      })}
-      {gestiona && <form onSubmit={subirDocumento} style={{ marginTop: 16 }}>
-        <h3>Adjuntar documento</h3>
-        <label>Archivo (máx. 50 MB)</label>
-        <input type="file" onChange={e => setArchivo(e.target.files?.[0] || null)} required />
-        <label>Comentario sobre el documento</label>
-        <input value={comentarioDoc} onChange={e => setComentarioDoc(e.target.value)} placeholder="¿Qué es este documento?" />
-        <button type="submit" style={{ marginTop: 12 }} disabled={subiendo}>{subiendo ? "Subiendo…" : "Adjuntar"}</button>
-      </form>}
-    </div>}
+    {pestana === "documentos" && seccionDocumentos()}
 
     {pestana === "historial" && <div className="tarjeta">
       {historial.length === 0 && <p className="muted">Sin cambios registrados todavía.</p>}

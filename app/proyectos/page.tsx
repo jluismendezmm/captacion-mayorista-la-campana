@@ -1,15 +1,17 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { usePerfil, puedeGestionarProyectos, esAdmin } from "@/lib/perfil";
 import {
-  type ProjectStatus, type ProjectTask, avanceTarea, formatoFecha,
+  type ProjectStatus, type ProjectTask, avanceTarea, formatoFecha, formatoFechaHora,
   mapaPerfiles, nombrePersona, parseEtiquetas,
 } from "@/lib/proyectos";
 
 export default function Proyectos() {
+  const router = useRouter();
   const { perfil, cargando } = usePerfil();
   const gestiona = puedeGestionarProyectos(perfil?.rol) || cargando;
   const mueve = puedeGestionarProyectos(perfil?.rol);
@@ -23,6 +25,8 @@ export default function Proyectos() {
   const [fEtiqueta, setFEtiqueta] = useState("");
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [conteos, setConteos] = useState<Record<string,{comentarios:number,documentos:number}>>({});
+  const [orden, setOrden] = useState<{clave:string,dir:1|-1}>({clave:"actualizada",dir:-1});
   const [arrastrando, setArrastrando] = useState<string | null>(null);
   const [columnaDestino, setColumnaDestino] = useState<string | null>(null);
   const [mostrarNueva, setMostrarNueva] = useState(false);
@@ -37,6 +41,14 @@ export default function Proyectos() {
     ]);
     if (e.error) { setError(`No se pudieron cargar los estados. ¿Ya corriste migracion-proyectos.sql en Supabase? ${e.error.message}`); return; }
     if (t.error) { setError(t.error.message); return; }
+    const [com, doc] = await Promise.all([
+      supabase.from("project_comments").select("task_id"),
+      supabase.from("project_attachments").select("task_id"),
+    ]);
+    const c: Record<string,{comentarios:number,documentos:number}> = {};
+    (com.data||[]).forEach((r:any)=>{ c[r.task_id]=c[r.task_id]||{comentarios:0,documentos:0}; c[r.task_id].comentarios++; });
+    (doc.data||[]).forEach((r:any)=>{ c[r.task_id]=c[r.task_id]||{comentarios:0,documentos:0}; c[r.task_id].documentos++; });
+    setConteos(c);
     setEstados(e.data as ProjectStatus[]);
     setTareas(t.data as ProjectTask[]);
     setPerfiles((p.data || []) as Profile[]);
@@ -53,6 +65,24 @@ export default function Proyectos() {
     (!fResponsable || t.responsable_id === fResponsable) &&
     (!fEtiqueta || t.etiquetas.includes(fEtiqueta))),
     [tareas, busqueda, fResponsable, fEtiqueta]);
+
+  const principalesOrdenadas = useMemo(() => {
+    const arr=[...principales]; const dir=orden.dir;
+    const val=(t:ProjectTask):any=>{
+      switch(orden.clave){
+        case "estado": return estados.find(e=>e.id===t.status_id)?.orden ?? 999;
+        case "responsable": return nombrePersona(t.responsable_id?personas.get(t.responsable_id):null).toLowerCase();
+        case "inicio": return t.fecha_inicio||"9999";
+        case "final": return t.fecha_fin||"9999";
+        case "progreso": return avanceTarea(t,tareas);
+        case "tarea": return t.titulo.toLowerCase();
+        default: return t.updated_at;
+      }};
+    arr.sort((a,b)=>{const va=val(a),vb=val(b); return (va<vb?-1:va>vb?1:0)*dir;});
+    return arr;
+  },[principales,orden,estados,personas,tareas]);
+  function ordenarPor(clave:string){ setOrden(prev=>({clave,dir:prev.clave===clave?(prev.dir===1?-1:1):1})); }
+  function flecha(clave:string){ return orden.clave===clave?(orden.dir===1?" ↑":" ↓"):""; }
 
   async function mover(tarea: ProjectTask, statusId: string) {
     if (!mueve || tarea.status_id === statusId) return;
@@ -209,7 +239,42 @@ export default function Proyectos() {
             </section>;
           })}
         </div>
-      : <div className="lista-leads">{principales.map(t => tarjeta(t, false))}</div>}
+      : <div className="tabla-proyectos-contenedor"><table className="tabla-proyectos">
+          <thead><tr>
+            <th><button onClick={()=>ordenarPor("tarea")}>Tarea{flecha("tarea")}</button></th>
+            <th><button onClick={()=>ordenarPor("estado")}>Estado{flecha("estado")}</button></th>
+            <th><button onClick={()=>ordenarPor("responsable")}>Responsable{flecha("responsable")}</button></th>
+            <th><button onClick={()=>ordenarPor("inicio")}>Fecha inicio{flecha("inicio")}</button></th>
+            <th><button onClick={()=>ordenarPor("final")}>Fecha final{flecha("final")}</button></th>
+            <th><button onClick={()=>ordenarPor("progreso")}>Progreso{flecha("progreso")}</button></th>
+            <th>Etiquetas</th><th>Comentarios / Documentos</th>
+            <th><button onClick={()=>ordenarPor("actualizada")}>Actualizada{flecha("actualizada")}</button></th>
+          </tr></thead>
+          <tbody>{principalesOrdenadas.map(t=>{
+            const estado=estados.find(e=>e.id===t.status_id);
+            const hijas=tareas.filter(h=>h.parent_id===t.id);
+            const avance=avanceTarea(t,tareas);
+            const vencida=!!t.fecha_fin && !t.completada && !estado?.es_final && t.fecha_fin < new Date().toISOString().slice(0,10);
+            const conteo=conteos[t.id]||{comentarios:0,documentos:0};
+            return <tr key={t.id} className={vencida?"fila-vencida":""} onClick={()=>router.push(`/proyectos/${t.id}`)}>
+              <td style={{borderLeft:`6px solid ${estado?.color||"#1b4da1"}`}}><b>{t.titulo}</b>
+                {hijas.length>0 && <div className="muted">Subtareas: {hijas.filter(h=>h.completada).length}/{hijas.length}</div>}
+                {vencida && <div className="vencida">Vencida</div>}</td>
+              <td onClick={e=>e.stopPropagation()}>{mueve
+                ? <select aria-label={`Estado de ${t.titulo}`} value={t.status_id} onChange={e=>mover(t,e.target.value)} style={{borderLeft:`6px solid ${estado?.color||"#1b4da1"}`}}>
+                    {estados.map(e=><option key={e.id} value={e.id}>{e.nombre}</option>)}
+                  </select>
+                : estado && <span className="etiqueta-estado" style={{background:estado.color}}>{estado.nombre}</span>}</td>
+              <td>{nombrePersona(t.responsable_id?personas.get(t.responsable_id):null)}</td>
+              <td>{formatoFecha(t.fecha_inicio)}</td>
+              <td className={vencida?"vencida":""}>{formatoFecha(t.fecha_fin)}</td>
+              <td><div className="tabla-progreso"><div className="barra-progreso" style={{margin:0}}><div style={{width:`${avance}%`,background:estado?.color||"#1b4da1"}}/></div><span>{avance}%</span></div></td>
+              <td>{t.etiquetas.length?t.etiquetas.map(et=><span className="etiqueta" key={et} style={{marginRight:6}}>{et}</span>):"-"}</td>
+              <td>{conteo.comentarios} / {conteo.documentos}</td>
+              <td>{formatoFechaHora(t.updated_at)}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>}
 
     {principales.length === 0 && <div className="tarjeta">Sin tareas con esos filtros.{gestiona && <> Crea la primera con <b>+ Nueva tarea</b>.</>}</div>}
   </div>;
