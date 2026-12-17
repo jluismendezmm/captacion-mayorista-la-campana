@@ -86,3 +86,7 @@ input[type="range"]{padding:0}
 .tabla-progreso{display:flex;align-items:center;gap:8px;min-width:140px}
 .tabla-progreso .barra-progreso{flex:1}
 .tabla-proyectos select{min-width:140px}
+
+/* Usuarios / Actividad / Tratos */
+.vencida{color:#b42318;font-weight:800}
+.tabla-proyectos button.secundario,.tabla-proyectos button.peligro{padding:8px 12px;font-size:14px}

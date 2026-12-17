@@ -51,6 +51,11 @@ export function puedeGestionarProyectos(rol?: string | null) {
   const r = normalizarRol(rol);
   return r === "admin" || r === "seguimiento" || r === "tienda";
 }
+// Tratos: mismas reglas que Proyectos. Eliminar trato: admin o quien lo creó.
+export function puedeGestionarTratos(rol?: string | null) {
+  const r = normalizarRol(rol);
+  return r === "admin" || r === "seguimiento" || r === "tienda";
+}
 export function esAdmin(rol?: string | null) {
   return normalizarRol(rol) === "admin";
 }
@@ -67,7 +72,10 @@ export function usePerfil() {
         setEmail(user.email || null);
         const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single();
         // Rol normalizado una sola vez: el resto de pantallas compara directo.
-        setPerfil(data ? { ...(data as Profile), rol: normalizarRol((data as Profile).rol) as Profile["rol"] } : null);
+        // Usuario desactivado por el admin: se trata como sin permisos.
+        const fila = data as Profile | null;
+        setPerfil(fila && fila.activo !== false
+          ? { ...fila, rol: normalizarRol(fila.rol) as Profile["rol"] } : null);
       }
       setCargando(false);
     })();
