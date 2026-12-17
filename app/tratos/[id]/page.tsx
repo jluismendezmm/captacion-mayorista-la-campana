@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
-import { usePerfil, puedeGestionarTratos, esAdmin } from "@/lib/perfil";
+import { usePerfil, puedeGestionarTratos, esAdmin, esNormal, esConsulta } from "@/lib/perfil";
 import {
   type ProjectTask, formatoFecha, formatoFechaHora, formatoTamano,
   mapaPerfiles, nombrePersona,
@@ -248,7 +248,7 @@ export default function DetalleTrato() {
     return <div>
       {lista.length === 0 && <p className="muted">{soloFacturas ? "Sin factura adjunta todavía." : "Sin documentos adjuntos."}</p>}
       {lista.map(doc => <DocumentoFila key={doc.id} doc={doc} gestiona={gestiona}
-        puedeEliminar={admin || doc.subido_por === perfil?.id}
+        puedeEliminar={gestiona && (admin || doc.subido_por === perfil?.id)}
         autor={nombrePersona(doc.subido_por ? personas.get(doc.subido_por) : null)}
         onDescargar={() => descargarDocumento(doc)}
         onEliminar={() => eliminarDocumento(doc)}
@@ -262,6 +262,9 @@ export default function DetalleTrato() {
     <Link href="/tratos">← Volver a Tratos</Link></div>;
   if (!trato || !form) return <div className="tarjeta">Cargando trato…</div>;
 
+  // Eliminar trato: solo admin o su creador. El usuario normal que solo es
+  // responsable o participante (y seguimiento si no lo creó) no lo elimina;
+  // consulta no elimina nada.
   const puedeEliminarTrato = admin || (gestiona && trato.creado_por === perfil?.id);
   const ahora = Date.now();
   const proximas = reuniones.filter(r => new Date(r.fecha_hora).getTime() >= ahora);
@@ -291,7 +294,8 @@ export default function DetalleTrato() {
       </div>
     </div>
 
-    {perfil?.rol === "consulta" && <div className="aviso">Modo consulta: solo lectura.</div>}
+    {esConsulta(perfil?.rol) && <div className="aviso">Modo consulta: solo lectura. Ves todos los tratos, pero no puedes modificarlos.</div>}
+    {esNormal(perfil?.rol) && <div className="aviso">Solo ves tus tratos: los que creaste, donde eres responsable o donde participas.</div>}
     {error && <div className="error">{error}</div>}
     {msg && <div className="ok">{msg}</div>}
 
@@ -363,6 +367,7 @@ export default function DetalleTrato() {
           <button type="submit">Guardar cambios</button>
           {puedeEliminarTrato && <button type="button" className="peligro" onClick={eliminarTrato}>Eliminar trato</button>}
         </div>}
+        {gestiona && !puedeEliminarTrato && <p className="muted">Puedes modificar este trato, pero no eliminarlo: solo el administrador o quien lo creó puede eliminarlo.</p>}
       </form>
 
       <div className="tarjeta">
@@ -429,11 +434,11 @@ export default function DetalleTrato() {
         <h3 style={{ marginTop: 0 }}>Agenda · Próximas reuniones</h3>
         {proximas.length === 0 && <p className="muted">Sin reuniones próximas.</p>}
         {proximas.map(r => <ReunionFila key={r.id} r={r} personas={personas}
-          puedeEliminar={admin || r.creado_por === perfil?.id}
+          puedeEliminar={gestiona && (admin || r.creado_por === perfil?.id)}
           onEliminar={() => eliminarReunion(r)} />)}
         {pasadas.length > 0 && <><h4>Pasadas</h4>
           {pasadas.map(r => <ReunionFila key={r.id} r={r} personas={personas}
-            puedeEliminar={admin || r.creado_por === perfil?.id}
+            puedeEliminar={gestiona && (admin || r.creado_por === perfil?.id)}
             onEliminar={() => eliminarReunion(r)} />)}</>}
       </div>
       {gestiona && <form className="tarjeta" onSubmit={agendarReunion}>

@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
-import { usePerfil, puedeGestionarTratos } from "@/lib/perfil";
+import { usePerfil, puedeGestionarTratos, esNormal, esConsulta } from "@/lib/perfil";
 import { formatoFecha, formatoFechaHora, mapaPerfiles, nombrePersona } from "@/lib/proyectos";
 import { type Deal, type DealStatus, ACTIVIDADES_SIGUIENTES, formatoDinero } from "@/lib/tratos";
 
 export default function Tratos() {
   const router = useRouter();
-  const { perfil, cargando } = usePerfil();
-  const gestiona = puedeGestionarTratos(perfil?.rol) || cargando;
+  const { perfil } = usePerfil();
+  // Sin botón de crear mientras carga el perfil (consulta no debe verlo ni un instante).
+  const gestiona = puedeGestionarTratos(perfil?.rol);
+  const normal = esNormal(perfil?.rol);
   const mueve = puedeGestionarTratos(perfil?.rol);
   const [estados, setEstados] = useState<DealStatus[]>([]);
   const [tratos, setTratos] = useState<Deal[]>([]);
@@ -142,7 +144,8 @@ export default function Tratos() {
       <h2>Tratos</h2>
       {gestiona && <button className="boton-agregar en-pagina" onClick={() => setMostrarNuevo(!mostrarNuevo)}>+ Nuevo trato</button>}
     </div>
-    {perfil?.rol === "consulta" && <div className="aviso">Modo consulta: solo lectura. Puedes ver tratos y descargar documentos, pero no modificarlos.</div>}
+    {esConsulta(perfil?.rol) && <div className="aviso">Modo consulta: solo lectura. Ves todos los tratos y puedes descargar documentos, pero no modificarlos.</div>}
+    {normal && <div className="aviso">Solo ves tus tratos: los que creaste, donde eres responsable o donde participas. Puedes modificarlos, pero eliminar un trato solo puede hacerlo el administrador o quien lo creó.</div>}
     {error && <div className="error">{error}</div>}
     {msg && <div className="ok">{msg}</div>}
 
@@ -265,6 +268,8 @@ export default function Tratos() {
           })}</tbody>
         </table></div>}
 
-    {visibles.length === 0 && <div className="tarjeta">Sin tratos con esos filtros.{gestiona && <> Crea el primero con <b>+ Nuevo trato</b>.</>}</div>}
+    {visibles.length === 0 && <div className="tarjeta">{tratos.length === 0
+      ? (normal ? "Todavía no tienes tratos. Los que crees, o donde te hagan responsable o participante, aparecerán aquí." : "Todavía no hay tratos.")
+      : "Sin tratos con esos filtros."}{gestiona && <> Crea uno con <b>+ Nuevo trato</b>.</>}</div>}
   </div>;
 }

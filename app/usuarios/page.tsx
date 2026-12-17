@@ -24,6 +24,8 @@ export default function Usuarios() {
   const [creando, setCreando] = useState(false);
   const [nuevo, setNuevo] = useState({ nombre: "", email: "", contrasena: "", rol: "tienda", tienda: "Centro" });
   const [editando, setEditando] = useState<Record<string, { rol: string; tienda: string }>>({});
+  const [eliminando, setEliminando] = useState<string | null>(null);
+  const adminsActivos = usuarios.filter(u => u.rol === "admin" && u.activo !== false).length;
 
   async function cargar() {
     const res = await fetch("/api/admin/users");
@@ -88,14 +90,52 @@ export default function Usuarios() {
     cargar();
   }
 
+  async function eliminarUsuario(u: Profile) {
+    // Confirmación fuerte: hay que escribir el correo exacto. El servidor
+    // vuelve a verificarlo, además de admin activo, no eliminarse a sí mismo
+    // y no eliminar al último admin activo.
+    const escrito = window.prompt(
+      `Eliminar por completo a ${u.nombre || u.email} (${u.email}).\n\n` +
+      "Ya no podrá iniciar sesión y esta acción no se puede deshacer. " +
+      "Su contenido (leads, tratos, tareas, comentarios y documentos) NO se borra: " +
+      "se conserva y el autor histórico queda registrado en los historiales.\n\n" +
+      `Para confirmar, escribe su correo exacto: ${u.email}`);
+    if (escrito === null) return;
+    if (escrito.trim().toLowerCase() !== u.email.trim().toLowerCase()) {
+      setMsg("");
+      setError("El correo escrito no coincide exactamente. No se eliminó ningún usuario.");
+      return;
+    }
+    setError(""); setMsg(""); setTemporal(""); setEliminando(u.id);
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmar_email: escrito.trim() }),
+    });
+    const datos = await res.json().catch(() => ({}));
+    setEliminando(null);
+    if (!res.ok) { setError(datos.error || "No se pudo eliminar el usuario."); return; }
+    setUsuarios(prev => prev.filter(x => x.id !== u.id));
+    setMsg(datos.mensaje || `Usuario eliminado: ${u.nombre || u.email} (${u.email}). Su contenido se conserva.`);
+    if (datos.aviso) setError(datos.aviso);
+    cargar();
+  }
+
   if (cargando) return <div className="tarjeta">Cargando…</div>;
   if (!admin) return <div className="tarjeta"><h2>Usuarios</h2>
     <p>Solo un administrador puede crear miembros y asignar roles.</p></div>;
 
   return <div>
     <h2>Usuarios</h2>
-    <p className="muted">El <b>administrador</b> crea otros miembros, elimina leads y cambia todo tipo de información.
-      El <b>usuario normal</b> agrega leads, crea y modifica tareas y tratos, cambia estatus, pero no elimina leads.</p>
+    <p className="muted">El <b>administrador</b> ve todo, crea otros miembros, elimina leads y usuarios y cambia todo tipo de información.
+      <b>Seguimiento</b> ve todo y crea, modifica y comenta, pero no elimina leads ni entra a Usuarios.
+      <b>Consulta</b> ve todo en solo lectura. El <b>usuario normal</b> solo ve sus leads, sus tratos
+      (creados, responsable o participante) y sus tareas (creadas, asignadas o vinculadas); agrega leads,
+      crea y modifica tareas y tratos y cambia estatus, pero no elimina leads.</p>
+    <p className="muted"><b>Desactivar</b> bloquea el acceso y se puede revertir reactivando.
+      <b>Eliminar usuario</b> borra su acceso de forma definitiva (pide escribir su correo exacto),
+      pero su contenido —leads, tratos, tareas, comentarios y documentos— se conserva y el autor
+      histórico queda registrado en los historiales.</p>
     {!configurado && <div className="aviso">Configuración pendiente: {aviso}</div>}
     {error && <div className="error">{error}</div>}
     {msg && <div className="ok">{msg}</div>}
@@ -156,9 +196,20 @@ export default function Usuarios() {
               <td>{u.created_at ? formatoFecha(u.created_at.slice(0, 10)) : "-"}</td>
               <td>{u.activo === false ? <span className="vencida">Desactivado</span> : "Activo"}</td>
               <td><div className="fila">
-                <button className="secundario" disabled={!cambiado} onClick={() => guardarCambios(u)}>Guardar</button>
-                <button className={u.activo === false ? "secundario" : "peligro"} onClick={() => alternarActivo(u)}>
+                <button className="secundario" disabled={!cambiado || eliminando === u.id} onClick={() => guardarCambios(u)}>Guardar</button>
+                <button className={u.activo === false ? "secundario" : "peligro"} disabled={eliminando === u.id} onClick={() => alternarActivo(u)}>
                   {u.activo === false ? "Reactivar" : "Desactivar"}</button>
+                {u.id === perfil?.id
+                  ? <span className="muted" title="No puedes eliminarte a ti mismo">Eres tú</span>
+                  : <button className="peligro" disabled={eliminando === u.id || !configurado ||
+                        (u.rol === "admin" && u.activo !== false && adminsActivos <= 1)}
+                      title={!configurado
+                        ? "Disponible al configurar la clave de servidor en Vercel"
+                        : u.rol === "admin" && u.activo !== false && adminsActivos <= 1
+                          ? "No se puede eliminar al último administrador activo"
+                          : "Eliminar el acceso de forma definitiva; su contenido se conserva"}
+                      onClick={() => eliminarUsuario(u)}>
+                      {eliminando === u.id ? "Eliminando…" : "Eliminar usuario"}</button>}
               </div></td>
             </tr>;
           })}</tbody>

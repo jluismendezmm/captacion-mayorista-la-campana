@@ -9,4 +9,8 @@ export async function middleware(request:NextRequest){
   if(user && path==="/login"){ const url=request.nextUrl.clone(); url.pathname="/tablero"; return NextResponse.redirect(url); }
   return response;
 }
-export const config={matcher:["/((?!_next/static|_next/image|favicon.ico).*)"]};
+// Sin sesión, toda ruta interna redirige a /login; con sesión, /login
+// redirige a /tablero. Se excluyen los estáticos y /api/: las rutas API
+// verifican sesión/rol ellas mismas y deben responder JSON (401/403), no
+// una redirección HTML a /login que el fetch seguiría en silencio.
+export const config={matcher:["/((?!_next/static|_next/image|favicon.ico|icon.png|api/).*)"]};

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
-import { usePerfil, puedeGestionarProyectos, esAdmin } from "@/lib/perfil";
+import { usePerfil, puedeGestionarProyectos, esAdmin, esNormal, esConsulta } from "@/lib/perfil";
 import {
   type ProjectAttachment, type ProjectComment, type ProjectHistory,
   type ProjectStatus, type ProjectTask, BUCKET_ADJUNTOS, avanceTarea,
@@ -72,6 +72,8 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
   const estadoActual = estados.find(e => e.id === tarea?.status_id);
   const indiceEstado = estados.findIndex(e => e.id === tarea?.status_id);
   const avance = tarea ? avanceTarea(tarea, todas) : 0;
+  // Eliminar tarea: solo admin o su creador. Una tarea asignada al usuario
+  // normal (o a seguimiento) sin haberla creado se cambia, no se elimina.
   const puedeEliminar = !!tarea && (admin || (gestiona && tarea.creado_por === perfil?.id));
 
   async function actualizar(campos: Partial<ProjectTask>, mensaje: string) {
@@ -202,7 +204,9 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
 
       {adjuntos.length === 0 && <p className="muted">Todavía no hay documentos adjuntos.</p>}
       {adjuntos.map(adjunto => {
-        const puedeBorrar = admin || adjunto.subido_por === perfil?.id;
+        // gestiona excluye a consulta: aunque hubiera subido el documento en
+        // otro rol, en solo lectura no se le ofrece borrar ni comentar.
+        const puedeBorrar = gestiona && (admin || adjunto.subido_por === perfil?.id);
         return <div className="documento" key={adjunto.id}>
           <div className="fila" style={{ justifyContent: "space-between" }}>
             <b>{adjunto.nombre}</b>
@@ -272,7 +276,8 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
       </div>
     </div>
 
-    {perfil?.rol === "consulta" && <div className="aviso">Modo consulta: solo lectura. Puedes ver y descargar documentos, pero no modificar la tarea.</div>}
+    {esConsulta(perfil?.rol) && <div className="aviso">Modo consulta: solo lectura. Ves todas las tareas y puedes descargar documentos, pero no modificar nada.</div>}
+    {esNormal(perfil?.rol) && <div className="aviso">Solo ves tus tareas: las que creaste, las que tienes asignadas o las vinculadas a tu trabajo.</div>}
     {error && <div className="error">{error}</div>}
     {msg && <div className="ok">{msg}</div>}
 
@@ -315,7 +320,9 @@ export default function DetalleTarea({ params }: { params: Promise<{ id: string 
         <button type="submit">Guardar cambios</button>
         {puedeEliminar && <button type="button" className="peligro" onClick={eliminarTarea}>Eliminar {tarea.parent_id ? "subtarea" : "tarea"}</button>}
       </div>}
-      {gestiona && !puedeEliminar && <p className="muted">Solo el administrador o quien creó esta tarea puede eliminarla.</p>}
+      {gestiona && !puedeEliminar && <p className="muted">{esNormal(perfil?.rol)
+        ? "Puedes cambiar esta tarea, pero no eliminarla: solo el administrador o quien la creó puede eliminarla."
+        : "Solo el administrador o quien creó esta tarea puede eliminarla."}</p>}
     </form>
     {seccionDocumentos()}
     </>}

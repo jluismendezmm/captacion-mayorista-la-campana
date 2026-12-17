@@ -160,3 +160,36 @@ Reglas por rol en Tratos: `admin`, `seguimiento` y `tienda` (usuario normal) cre
 2. **Variable de servidor en Vercel:** en Supabase → **Project Settings → API Keys**, copia la clave **service_role** (secret). En Vercel → tu proyecto → **Settings → Environment Variables**, agrega `SUPABASE_SERVICE_ROLE_KEY` con ese valor, entorno **Production** (y Preview si lo usas). ⚠️ Pégala **solo ahí**: nunca en el código, GitHub, chat o correo, y nunca con prefijo `NEXT_PUBLIC_`.
 3. **GitHub después:** sube todo el contenido del ZIP acumulativo `captacion-mayorista-cambios-completo.zip` (**Add file → Upload files**, archivos y carpetas, incluye las carpetas nuevas `app/usuarios/`, `app/actividad/`, `app/tratos/` y `app/api/`), Commit en `main`. Vercel redespliega solo (necesario también para que tome la variable nueva).
 4. **Prueba:** como admin entra a **Usuarios** y crea un usuario normal (con sucursal) y otro admin de prueba; entra con el normal y confirma que puede agregar leads, crear tareas y tratos y cambiar estatus, pero no eliminar leads ni ver la sección Usuarios. En **Actividad** filtra por usuario, fecha y tipo (proyecto/lead/trato). En **Tratos** crea un trato, muévelo de columna en el Kanban, agrégale productos, adjunta una factura, agenda una reunión y revisa su Historial.
+
+## Permisos de visibilidad, eliminar usuarios y menú solo con sesión
+
+### Matriz de permisos por rol
+
+| Rol | Ve | Crea / modifica / comenta | Elimina | Usuarios |
+|---|---|---|---|---|
+| `admin` | Todo: leads, tratos, tareas, actividad, reportes | Todo | Leads, tareas, tratos, documentos y usuarios | Sí: crear, cambiar rol, desactivar/reactivar y **eliminar** |
+| `seguimiento` | Todo, incluida la información de usuarios normales y consulta | Leads, tareas, tratos, comentarios y documentos | Solo tareas/tratos que creó y sus propios comentarios/documentos/reuniones; **no elimina leads** | No |
+| `consulta` | Todo, solo lectura y descarga de documentos | Nada: no crea, no modifica, no comenta | Nada, ni lo propio de antes | No |
+| `tienda` (usuario normal) | Solo lo suyo: leads que capturó, tratos creados/responsable/participante, tareas creadas/asignadas/vinculadas y la actividad/reportes de eso | Sus leads (elige sucursal al capturar, agrega información, cambia estatus), sus tratos y sus tareas; en tareas asignadas puede hacer cambios | Solo tareas/tratos que él creó; **no elimina leads** (solicita al admin) ni tareas asignadas por otro | No |
+
+Detalles que aplica la base de datos (RLS), no solo la pantalla:
+
+- El usuario normal ya **no** ve leads de su sucursal capturados por otros: solo los suyos (`created_by`). Elegir otra sucursal al capturar no amplía su visibilidad.
+- Subtareas, comentarios, documentos, reuniones, productos, participantes, historial y archivos heredan la visibilidad de su tarea/trato/lead. Si le asignan una subtarea, ve sus ancestros como contexto de **solo lectura** (sin hermanas); sus descendientes sí los gestiona.
+- Leads, tratos o tareas existentes **sin creador** (`created_by`/`creado_por` nulo) quedan visibles solo para admin, seguimiento y consulta hasta que el admin los reasigne. Así no se filtra información al endurecer permisos.
+- Un usuario desactivado (`profiles.activo = false`) no ve ni escribe nada.
+- El directorio de perfiles (nombre, correo, rol, sucursal) sigue visible para roles activos, porque se necesita para asignar responsables y participantes. No guardes datos sensibles en `profiles`.
+
+### Eliminar usuarios (solo admin)
+
+En **Usuarios**, cada miembro tiene botón **Eliminar usuario** (excepto tu propia fila). Pide confirmación fuerte: escribir el correo exacto. Nadie puede eliminarse a sí mismo ni eliminar al último admin activo. Requiere `SUPABASE_SERVICE_ROLE_KEY` en Vercel (solo servidor). Al eliminar se borra la cuenta de acceso y el perfil, pero **el contenido de negocio queda**: leads, tareas y tratos permanecen, el responsable/creador queda sin asignar y el nombre histórico del autor se conserva en historiales y actividad. Desactivar/reactivar sigue disponible como alternativa reversible.
+
+### Menú solo con sesión
+
+En la pantalla de inicio de sesión no aparecen Tablero, Proyectos, Tratos, Actividad, Usuarios, Reportes, Datos, Salir ni Agregar lead: solo el logo, el título y el formulario. El menú aparece al iniciar sesión; sin sesión, cualquier ruta interna redirige a `/login`.
+
+### Aplicar permisos de visibilidad en una instalación ya desplegada
+
+1. **Supabase primero:** SQL Editor → New snippet, pega completo `supabase/migracion-permisos-visibilidad.sql` y da **Run**. Es idempotente, va en transacción y no borra leads, tareas, tratos ni usuarios: reescribe las políticas RLS de visibilidad, ajusta llaves foráneas para poder eliminar usuarios sin borrar contenido y conserva nombres históricos de autor. Si faltan migraciones anteriores, córrelas antes en orden.
+2. **GitHub después:** sube todo el contenido del ZIP acumulativo `captacion-mayorista-cambios-completo.zip` (incluye `middleware.ts` y la migración nueva), Commit en `main`. Vercel redespliega solo.
+3. **Prueba por rol:** sin sesión confirma que `/login` no muestra menú y que entrar directo a `/tablero` redirige a login. Como admin confirma que ves todo y que Usuarios trae Eliminar usuario. Como seguimiento confirma que ves todo, creas/comentas y no ves Usuarios ni puedes eliminar leads. Como consulta confirma que ves todo pero no puedes crear ni comentar. Como usuario normal confirma que solo ves tus leads, tus tratos y tus tareas/asignadas, que en una tarea asignada puedes cambiar pero no eliminar, y que tu Actividad y Reportes solo traen lo tuyo.

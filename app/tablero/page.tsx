@@ -4,11 +4,13 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { TIENDAS,TIPOS_NEGOCIO,ESTADOS } from "@/lib/constants";
 import type { Lead } from "@/lib/types";
-import { usePerfil, puedeCapturar, puedeCambiarEstado } from "@/lib/perfil";
+import { usePerfil, puedeCapturar, puedeCambiarEstado, esNormal, esConsulta } from "@/lib/perfil";
 
 export default function Tablero(){
-  const {perfil,cargando}=usePerfil();
-  const captura=puedeCapturar(perfil?.rol)||cargando; // tienda incluido; visible desde que carga
+  const {perfil}=usePerfil();
+  // Sin mostrar el botón mientras carga el perfil: nada de flash para consulta.
+  const captura=puedeCapturar(perfil?.rol); // admin/seguimiento/tienda; consulta no
+  const normal=esNormal(perfil?.rol);
   const mueve=puedeCambiarEstado(perfil?.rol);     // admin/seguimiento/tienda mueven el pipeline; consulta no
   const [leads,setLeads]=useState<Lead[]>([]); const [estado,setEstado]=useState(""); const [tienda,setTienda]=useState("");
   const [tipo,setTipo]=useState(""); const [busqueda,setBusqueda]=useState(""); const [error,setError]=useState("");
@@ -82,7 +84,8 @@ export default function Tablero(){
       <h2>Tablero de seguimiento</h2>
       {captura&&<Link className="boton-agregar en-pagina" href="/captura">+ Agregar lead</Link>}
     </div>
-    {perfil?.rol==="consulta"&&<div className="aviso">Modo consulta: solo lectura. Puedes ver la información, pero no modificarla ni capturar leads.</div>}
+    {esConsulta(perfil?.rol)&&<div className="aviso">Modo consulta: solo lectura. Ves todos los leads, pero no puedes modificarlos ni capturar.</div>}
+    {normal&&<div className="aviso">Solo ves tus leads: los que tú capturaste. Puedes cambiar su estatus, agregar información y notas; para eliminar uno, solicita permiso al administrador.</div>}
     {perfil?.rol==="admin"&&solicitudes>0&&<div className="aviso">⚠️ Tienes {solicitudes} solicitud(es) de eliminación pendiente(s) de tiendas. <button className="secundario" onClick={()=>setSoloSolicitudes(!soloSolicitudes)}>{soloSolicitudes?"Ver todos":"Ver solicitudes"}</button></div>}
     {error&&<div className="error">{error}</div>}
     {msg&&<div className="ok">{msg}</div>}
@@ -120,6 +123,8 @@ export default function Tablero(){
         </div>
       : <div className="lista-leads">{filtrados.map(l=>tarjeta(l,false))}</div>}
 
-    {filtrados.length===0&&<div className="tarjeta">Sin leads con esos filtros.{captura&&<> <Link href="/captura">Agregar un lead</Link></>}</div>}
+    {filtrados.length===0&&<div className="tarjeta">{leads.length===0
+      ? (normal?"Todavía no tienes leads. Los que captures aparecerán aquí, solo para ti.":"Todavía no hay leads registrados.")
+      : "Sin leads con esos filtros."}{captura&&<> <Link href="/captura">Agregar un lead</Link></>}</div>}
   </div>;
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { formatoFechaHora, mapaPerfiles, nombrePersona } from "@/lib/proyectos";
+import { usePerfil, esNormal, esConsulta } from "@/lib/perfil";
 
 interface Actividad {
   id: string; tipo: "proyecto" | "lead" | "trato";
@@ -24,6 +25,8 @@ function enlace(a: Actividad) {
 }
 
 export default function ActividadPage() {
+  const { perfil } = usePerfil();
+  const normal = esNormal(perfil?.rol);
   const [filas, setFilas] = useState<Actividad[]>([]);
   const [perfiles, setPerfiles] = useState<Profile[]>([]);
   const [tipo, setTipo] = useState("");
@@ -69,6 +72,8 @@ export default function ActividadPage() {
   return <div>
     <h2>Actividad</h2>
     <p className="muted">Muro de cambios de proyectos, leads y tratos, con autor y marca de tiempo.</p>
+    {normal && <div className="aviso">Solo ves la actividad de tus leads, tus tratos y tus tareas.</div>}
+    {esConsulta(perfil?.rol) && <div className="aviso">Modo consulta: solo lectura. Ves la actividad de todo el equipo.</div>}
     {error && <div className="error">{error}</div>}
 
     <div className="tarjeta"><div className="grid grid3">
@@ -102,7 +107,9 @@ export default function ActividadPage() {
 
     <div className="tarjeta">
       {cargando && <p className="muted">Cargando actividad…</p>}
-      {!cargando && visibles.length === 0 && <p className="muted">Sin actividad con esos filtros.</p>}
+      {!cargando && visibles.length === 0 && <p className="muted">{filas.length === 0
+        ? (normal ? "Todavía no hay actividad en tus leads, tratos o tareas." : "Todavía no hay actividad registrada.")
+        : "Sin actividad con esos filtros."}</p>}
       {visibles.map(a => <div className="comentario" key={a.id}>
         <div className="fila" style={{ justifyContent: "space-between" }}>
           <span>

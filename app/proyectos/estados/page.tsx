@@ -78,7 +78,8 @@ export default function EstadosProyecto() {
     cargar();
   }
 
-  if (!cargando && !admin) return <div className="tarjeta">
+  if (cargando) return <div className="tarjeta">Cargando…</div>;
+  if (!admin) return <div className="tarjeta">
     <h2>Estados de proyectos</h2>
     <p>Solo el administrador puede personalizar los estados y sus colores.</p>
     <p><Link href="/proyectos">← Volver a Proyectos</Link></p>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
-import { usePerfil, puedeGestionarProyectos, esAdmin } from "@/lib/perfil";
+import { usePerfil, puedeGestionarProyectos, esAdmin, esNormal, esConsulta } from "@/lib/perfil";
 import {
   type ProjectStatus, type ProjectTask, avanceTarea, formatoFecha, formatoFechaHora,
   mapaPerfiles, nombrePersona, parseEtiquetas,
@@ -12,8 +12,10 @@ import {
 
 export default function Proyectos() {
   const router = useRouter();
-  const { perfil, cargando } = usePerfil();
-  const gestiona = puedeGestionarProyectos(perfil?.rol) || cargando;
+  const { perfil } = usePerfil();
+  // Sin botón de crear mientras carga el perfil (consulta no debe verlo ni un instante).
+  const gestiona = puedeGestionarProyectos(perfil?.rol);
+  const normal = esNormal(perfil?.rol);
   const mueve = puedeGestionarProyectos(perfil?.rol);
   const admin = esAdmin(perfil?.rol);
   const [estados, setEstados] = useState<ProjectStatus[]>([]);
@@ -160,7 +162,8 @@ export default function Proyectos() {
         {gestiona && <button className="boton-agregar en-pagina" onClick={() => setMostrarNueva(!mostrarNueva)}>+ Nueva tarea</button>}
       </div>
     </div>
-    {perfil?.rol === "consulta" && <div className="aviso">Modo consulta: solo lectura. Puedes ver tareas, comentarios y documentos, pero no modificarlos.</div>}
+    {esConsulta(perfil?.rol) && <div className="aviso">Modo consulta: solo lectura. Ves todas las tareas, comentarios y documentos, pero no puedes modificarlos.</div>}
+    {normal && <div className="aviso">Solo ves tus tareas: las que creaste, las que tienes asignadas o las vinculadas a tu trabajo. En una tarea asignada puedes hacer cambios, pero solo el administrador o quien la creó puede eliminarla.</div>}
     {error && <div className="error">{error}</div>}
     {msg && <div className="ok">{msg}</div>}
 
@@ -276,6 +279,8 @@ export default function Proyectos() {
           })}</tbody>
         </table></div>}
 
-    {principales.length === 0 && <div className="tarjeta">Sin tareas con esos filtros.{gestiona && <> Crea la primera con <b>+ Nueva tarea</b>.</>}</div>}
+    {principales.length === 0 && <div className="tarjeta">{tareas.length === 0
+      ? (normal ? "Todavía no tienes tareas. Las que crees o te asignen aparecerán aquí." : "Todavía no hay tareas.")
+      : "Sin tareas con esos filtros."}{gestiona && <> Crea una con <b>+ Nueva tarea</b>.</>}</div>}
   </div>;
 }

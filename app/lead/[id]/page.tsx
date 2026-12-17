@@ -4,20 +4,24 @@ import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ESTADOS,TIENDAS,TIPOS_NEGOCIO,PREFERENCIAS,HORARIOS } from "@/lib/constants";
 import type { Lead, LeadEvent } from "@/lib/types";
-import { usePerfil, puedeGestionar, puedeEditar, puedeCambiarEstado } from "@/lib/perfil";
+import { usePerfil, puedeGestionar, puedeEditar, puedeCambiarEstado, esNormal, esSeguimiento, esConsulta } from "@/lib/perfil";
 export default function Detalle(){
   const {id}=useParams<{id:string}>(); const router=useRouter(); const supabase=createClient();
   const {perfil}=usePerfil();
   const gestiona=puedeGestionar(perfil?.rol);          // admin/seguimiento: tienda origen
   const cambiaEstado=puedeCambiarEstado(perfil?.rol);  // + tienda: estatus del pipeline
   const edita=puedeEditar(perfil?.rol);               // + tienda: agregar información
-  const esAdmin=perfil?.rol==="admin";                // solo admin elimina
-  const esTienda=perfil?.rol==="tienda";
+  const esAdmin=perfil?.rol==="admin";                // solo admin elimina leads
+  const esTienda=esNormal(perfil?.rol);               // solo ve leads creados por él
   const [lead,setLead]=useState<Lead|null>(null); const [eventos,setEventos]=useState<LeadEvent[]>([]);
   const [nota,setNota]=useState(""); const [motivo,setMotivo]=useState(""); const [msg,setMsg]=useState("");
-  async function cargar(){ const {data}=await supabase.from("leads").select("*").eq("id",id).single(); setLead(data);
+  const [sinAcceso,setSinAcceso]=useState(false);
+  async function cargar(){ const {data,error}=await supabase.from("leads").select("*").eq("id",id).single();
+    // Con RLS, un lead ajeno para el usuario normal simplemente no existe aquí.
+    if(error||!data){ setSinAcceso(true); return; } setSinAcceso(false); setLead(data);
     const {data:ev}=await supabase.from("lead_events").select("*").eq("lead_id",id).order("created_at",{ascending:false}); setEventos(ev||[]); }
   useEffect(()=>{cargar();},[]);
+  if(sinAcceso)return <div className="tarjeta"><h2>Lead no encontrado</h2><p>No existe o no tienes acceso a este lead.{esTienda?" Como usuario normal solo ves los leads que tú capturaste.":""}</p></div>;
   if(!lead)return <p>Cargando…</p>;
   async function guardar(){ const {id:_id,created_at:_c,updated_at:_u,eliminacion_solicitada:_e,eliminacion_motivo:_m,eliminacion_solicitada_por:_p,eliminacion_solicitada_at:_a,...rest}=lead!;
     const {error}=await supabase.from("leads").update(rest).eq("id",id);
@@ -55,7 +59,8 @@ export default function Detalle(){
   return <div className="tarjeta"><h2>{lead.negocio}</h2>
   <p className="muted">Registrado el {new Date(lead.created_at).toLocaleString("es-MX")} en {lead.tienda_origen} por {lead.colaborador}</p>
   {msg&&<div className="ok">{msg}</div>}
-  {perfil?.rol==="consulta"&&<div className="aviso">Modo consulta: solo lectura. Puedes ver la información, pero no modificarla.</div>}
+  {esConsulta(perfil?.rol)&&<div className="aviso">Modo consulta: solo lectura. Ves todos los leads, pero no puedes modificarlos.</div>}
+  {esTienda&&<div className="aviso">Este es uno de tus leads: solo ves los que tú capturaste.</div>}
   {lead.eliminacion_solicitada&&<div className="aviso">⚠️ Eliminación solicitada por {lead.eliminacion_solicitada_por||"la tienda"}
     {lead.eliminacion_solicitada_at?` el ${new Date(lead.eliminacion_solicitada_at).toLocaleString("es-MX")}`:""}.
     Motivo: {lead.eliminacion_motivo||"sin motivo registrado"}. Pendiente de aprobación del administrador.</div>}
@@ -66,6 +71,7 @@ export default function Detalle(){
   </div>
   <label>Estado del pipeline</label><select disabled={!cambiaEstado} value={lead.estado} onChange={e=>cambiarEstado(e.target.value)}>{ESTADOS.map(s=><option key={s}>{s}</option>)}</select>
   {esTienda&&<p className="muted">Puedes cambiar el estatus, agregar información y notas. Para eliminar, solicita permiso al administrador.</p>}
+  {esSeguimiento(perfil?.rol)&&<p className="muted">Puedes crear, modificar y comentar, pero no eliminar leads: la eliminación la aprueba y ejecuta el administrador.</p>}
   <div className="grid grid2">
     <div><label>Nombre</label><input disabled={!edita} value={lead.nombre} onChange={e=>set("nombre",e.target.value)}/></div>
     <div><label>Teléfono</label><input disabled={!edita} value={lead.telefono} onChange={e=>set("telefono",e.target.value)}/></div>
