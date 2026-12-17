@@ -7,9 +7,10 @@ import { TIENDAS,TIPOS_NEGOCIO,PREFERENCIAS,HORARIOS,ORIGENES,normalizarTelefono
 export default function Captura(){
   const supabase=createClient(); const {perfil,cargando,email}=usePerfil();
   const [form,setForm]=useState({nombre:"",telefono:"",negocio:"",tipo_negocio:"Taquería",productos:"",preferencia_contacto:"WhatsApp",horario_preferencia:"Mañana",tienda_origen:"",colaborador:"",origen_captacion:"En tienda-digital",folio:"",consentimiento:false});
-  const [error,setError]=useState(""); const [ok,setOk]=useState(""); const [dup,setDup]=useState<any>(null); const [tiendaPerfil,setTiendaPerfil]=useState("");
+  const [error,setError]=useState(""); const [ok,setOk]=useState(""); const [dup,setDup]=useState<any>(null); const [tiendaPerfil,setTiendaPerfil]=useState(""); const [diag,setDiag]=useState<any>(null);
   useEffect(()=>{ (async()=>{ const {data:{user}}=await supabase.auth.getUser(); if(!user)return;
     const {data}=await supabase.from("profiles").select("*").eq("id",user.id).single();
+    setDiag(data?{email:data.email||user.email,rol:data.rol,tienda:data.tienda,activo:data.activo}:{email:user.email,rol:null,tienda:null,activo:null});
     // Usuario normal (tienda): su sucursal viene preseleccionada, pero puede elegir la que corresponda.
     if(normalizarRol(data?.rol)==="tienda"&&data.tienda){ setTiendaPerfil(data.tienda); setForm(f=>({...f,tienda_origen:f.tienda_origen||data.tienda,colaborador:data.nombre||f.colaborador})); }
   })(); },[]);
@@ -22,13 +23,19 @@ export default function Captura(){
     if(existente){ setDup(existente); return; }
     const {data:{user}}=await supabase.auth.getUser();
     const {data,error}=await supabase.from("leads").insert({...form,telefono,folio:form.folio||null,created_by:user?.id}).select().single();
-    if(error){ setError(error.message.includes("duplicate")?"Ese teléfono ya está registrado.":error.message); return; }
+    if(error){
+      // RLS: el formulario NO se pierde; se muestra diagnóstico para el admin.
+      const esRLS=error.code==="42501"||/row-level security/i.test(error.message);
+      setError(error.message.includes("duplicate")?"Ese teléfono ya está registrado."
+        : esRLS?`Tu usuario no tiene permiso de captura en la base de datos, por eso no se guardó el lead. Tus datos siguen en el formulario, no se perdieron. Pide al administrador que revise tu perfil y que corra la migración supabase/migracion-corregir-captura-leads.sql en Supabase. Diagnóstico: correo ${diag?.email||perfil?.email||email||"sin correo"}, rol ${diag?.rol?normalizarRol(diag.rol):perfil?normalizarRol(perfil.rol):"sin perfil asignado"}, activo ${diag?.activo===false?"no":diag?.activo===true||perfil?"sí":"sin dato"}${diag?.tienda||perfil?.tienda?`, tienda ${diag?.tienda||perfil?.tienda}`:""}. El usuario normal debe tener rol tienda y estar activo; después cierra sesión y vuelve a entrar.`
+        : error.message);
+      return; }
     // El evento "creado" lo registra automáticamente un trigger en la base de datos.
     setOk(`¡Registrado! ${form.negocio} quedó en estado Nuevo.`);
     setForm(f=>({...f,nombre:"",telefono:"",negocio:"",productos:"",folio:"",consentimiento:false}));
   }
   if(cargando)return <div className="tarjeta">Cargando…</div>;
-  if(!puedeCapturar(perfil?.rol))return <div className="tarjeta"><h2>Tu usuario no puede capturar leads</h2><p>Tu usuario puede ver la información, pero no capturar ni modificar leads. Ve al <Link href="/tablero">Tablero</Link> o a <Link href="/reportes">Reportes</Link>.</p><p className="muted">Diagnóstico para el administrador: correo <b>{perfil?.email||email||"sin correo"}</b>, rol detectado <b>{perfil?normalizarRol(perfil.rol)||"sin rol":"sin perfil asignado"}</b>{perfil?.tienda?<> , tienda <b>{perfil.tienda}</b></>:null}. El usuario normal de tienda debe tener rol <b>tienda</b> y su sucursal asignada en la tabla <b>profiles</b> de Supabase; el rol <b>consulta</b> es solo lectura. Pide al administrador que lo corrija y vuelve a entrar.</p></div>;
+  if(!puedeCapturar(perfil?.rol))return <div className="tarjeta"><h2>Tu usuario no puede capturar leads</h2><p>Tu usuario puede ver la información, pero no capturar ni modificar leads. Ve al <Link href="/tablero">Tablero</Link> o a <Link href="/reportes">Reportes</Link>.</p><p className="muted">Diagnóstico para el administrador: correo <b>{perfil?.email||email||"sin correo"}</b>, rol detectado <b>{perfil?normalizarRol(perfil.rol)||"sin rol":"sin perfil asignado"}</b>{perfil?.tienda?<> , tienda <b>{perfil.tienda}</b></>:null}, activo <b>{diag?.activo===false?"no":perfil?"sí":"sin dato"}</b>. El usuario normal de tienda debe tener rol <b>tienda</b> y su sucursal asignada en la tabla <b>profiles</b> de Supabase; el rol <b>consulta</b> es solo lectura. Pide al administrador que lo corrija y vuelve a entrar.</p></div>;
   return <div className="tarjeta"><h2>Capturar cliente mayorista</h2>
   <p className="muted">Menos de 1 minuto. Los campos con * son obligatorios.</p>
   {error&&<div className="error">{error}</div>}{ok&&<div className="ok">{ok}</div>}

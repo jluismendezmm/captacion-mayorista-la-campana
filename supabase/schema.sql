@@ -112,11 +112,11 @@ alter table public.profiles add column if not exists activo boolean not null def
 
 create or replace function public.mi_rol()
 returns text language sql stable security definer set search_path = public as $$
-  select rol from public.profiles where id = auth.uid() and activo;
+  select lower(btrim(rol)) from public.profiles where id = auth.uid() and activo is true;
 $$;
 create or replace function public.mi_tienda()
 returns text language sql stable security definer set search_path = public as $$
-  select tienda from public.profiles where id = auth.uid() and activo;
+  select tienda from public.profiles where id = auth.uid() and activo is true;
 $$;
 -- Roles con visibilidad total (lectura de todo).
 create or replace function public.es_rol_total()
@@ -347,16 +347,26 @@ create policy profiles_admin_delete on public.profiles for delete to authenticat
 -- sucursal; al capturar sigue eligiendo la sucursal que corresponde).
 -- Capturar: admin/seguimiento/tienda. Modificar (incl. estatus y solicitud
 -- de eliminación con motivo): quien lo gestiona. Eliminar: SOLO admin.
+-- OJO: SELECT/UPDATE evalúan las columnas de la fila directo, NO
+-- lead_visible(id)/lead_gestionable(id): esas funciones re-consultan
+-- public.leads y en un INSERT ... RETURNING (captura con
+-- .select().single()) pueden no ver la fila recién insertada, rechazando
+-- la captura del usuario normal con error de RLS. lead_visible/
+-- lead_gestionable se conservan para lead_events/actividad.
 drop policy if exists leads_select on public.leads;
 create policy leads_select on public.leads for select to authenticated
-  using (public.lead_visible(id));
+  using (public.mi_rol() in ('admin','seguimiento','consulta')
+         or (public.mi_rol() = 'tienda' and created_by = auth.uid()));
 drop policy if exists leads_insert on public.leads;
 create policy leads_insert on public.leads for insert to authenticated
-  with check (public.mi_rol() in ('admin','seguimiento','tienda'));
+  with check (public.mi_rol() in ('admin','seguimiento','tienda')
+              and created_by = auth.uid());
 drop policy if exists leads_update on public.leads;
 create policy leads_update on public.leads for update to authenticated
-  using (public.lead_gestionable(id))
-  with check (public.lead_gestionable(id));
+  using (public.mi_rol() in ('admin','seguimiento')
+         or (public.mi_rol() = 'tienda' and created_by = auth.uid()))
+  with check (public.mi_rol() in ('admin','seguimiento')
+         or (public.mi_rol() = 'tienda' and created_by = auth.uid()));
 drop policy if exists leads_delete on public.leads;
 create policy leads_delete on public.leads for delete to authenticated
   using (public.mi_rol() = 'admin');
